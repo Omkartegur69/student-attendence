@@ -78,6 +78,23 @@ def display_attendance_records():
         )
 
 
+def calculate_attendance_percentage():
+    """Display each student's attendance percentage."""
+    if not students:
+        print("No students registered.")
+        return
+
+    print("\\n========== ATTENDANCE PERCENTAGE ==========")
+    print(f"{'USN':<12}{'Name':<20}{'Percentage':<15}")
+    print("-" * 47)
+    for usn, details in students.items():
+        attendance = details["attendance"]
+        total = len(attendance)
+        present = attendance.count(True)
+        percentage = (present / total * 100) if total else 0.0
+        print(f"{usn:<12}{details['name']:<20}{percentage:>8.2f}%")
+
+
 def display_menu():
     """Display the application menu."""
     print("\n========================================")
@@ -87,7 +104,7 @@ def display_menu():
     print("2. Mark Attendance")
     print("3. Display Student Details")
     print("4. Display Attendance Records")
-    print("5. Exit")
+    print("5. Calculate Attendance Percentage")\n    print("6. Exit")
     print("========================================")
 
 
@@ -95,7 +112,7 @@ def main():
     """Run the menu-driven application."""
     while True:
         display_menu()
-        choice = input("Enter your choice (1-5): ").strip()
+        choice = input("Enter your choice (1-6): ").strip()
 
         if choice == "1":
             add_student()
@@ -109,7 +126,7 @@ def main():
             print("Thank you for using the Attendance Management System!")
             break
         else:
-            print("Invalid menu choice. Please enter a number from 1 to 5.")
+            print("Invalid menu choice. Please enter a number from 1 to 6.")
 
 
 if __name__ == "__main__":
