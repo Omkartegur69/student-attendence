@@ -148,6 +148,10 @@ def main():
         elif choice == "4":
             display_attendance_records()
         elif choice == "5":
+            calculate_attendance_percentage()
+        elif choice == "6":
+            display_students_below_75()
+        elif choice == "7":
             print("Thank you for using the Attendance Management System!")
             break
         else:
