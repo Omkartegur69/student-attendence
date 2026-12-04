@@ -84,7 +84,7 @@ def calculate_attendance_percentage():
         print("No students registered.")
         return
 
-    print("\\n========== ATTENDANCE PERCENTAGE ==========")
+    print()\n    print("========== ATTENDANCE PERCENTAGE ==========")
     print(f"{'USN':<12}{'Name':<20}{'Percentage':<15}")
     print("-" * 47)
     for usn, details in students.items():
