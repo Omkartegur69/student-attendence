@@ -95,6 +95,31 @@ def calculate_attendance_percentage():
         print(f"{usn:<12}{details['name']:<20}{percentage:>8.2f}%")
 
 
+def display_students_below_75():
+    """Display students whose attendance is strictly below 75%."""
+    if not students:
+        print("No students registered.")
+        return
+
+    print()
+    print("========== STUDENTS BELOW 75% ATTENDANCE ==========")
+    print(f"{'USN':<12}{'Name':<20}{'Percentage':<15}")
+    print("-" * 47)
+
+    found = False
+    for usn, details in students.items():
+        attendance = details["attendance"]
+        total = len(attendance)
+        present = attendance.count(True)
+        percentage = (present / total * 100) if total else 0.0
+        if percentage < 75:
+            print(f"{usn:<12}{details['name']:<20}{percentage:>8.2f}%")
+            found = True
+
+    if not found:
+        print("No students have attendance below 75%.")
+
+
 def display_menu():
     """Display the application menu."""
     print("\n========================================")
@@ -104,7 +129,7 @@ def display_menu():
     print("2. Mark Attendance")
     print("3. Display Student Details")
     print("4. Display Attendance Records")
-    print("5. Calculate Attendance Percentage")\n    print("6. Exit")
+    print("5. Calculate Attendance Percentage")\n    print("6. Display Students Below 75% Attendance")\n    print("7. Exit")
     print("========================================")
 
 
@@ -112,7 +137,7 @@ def main():
     """Run the menu-driven application."""
     while True:
         display_menu()
-        choice = input("Enter your choice (1-6): ").strip()
+        choice = input("Enter your choice (1-7): ").strip()
 
         if choice == "1":
             add_student()
@@ -126,7 +151,7 @@ def main():
             print("Thank you for using the Attendance Management System!")
             break
         else:
-            print("Invalid menu choice. Please enter a number from 1 to 6.")
+            print("Invalid menu choice. Please enter a number from 1 to 7.")
 
 
 if __name__ == "__main__":
