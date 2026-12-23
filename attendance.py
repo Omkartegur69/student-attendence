@@ -1,128 +1,177 @@
-# Student Attendance Management System
-# Project: StudentAttendance
+"""Student Attendance Management System using SQLite."""
 
-students = {}
+import sqlite3
+from datetime import date, datetime
+
+DB_NAME = "attendance.db"
+
+
+def connect_db():
+    return sqlite3.connect(DB_NAME)
+
+
+def setup_database():
+    with connect_db() as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS students (
+                usn TEXT PRIMARY KEY,
+                name TEXT NOT NULL
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS attendance (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usn TEXT NOT NULL,
+                attendance_date TEXT NOT NULL,
+                status TEXT NOT NULL CHECK(status IN ('Present', 'Absent')),
+                UNIQUE(usn, attendance_date),
+                FOREIGN KEY(usn) REFERENCES students(usn)
+            )
+        """)
 
 
 def add_student():
-    """Register a new student."""
-    usn = input("Enter Student USN: ").strip()
-    if not usn:
-        print("Error: USN cannot be empty.")
-        return
-    if usn in students:
-        print("Error: Student with this USN already exists.")
-        return
-
+    usn = input("Enter Student USN: ").strip().upper()
     name = input("Enter Student Full Name: ").strip()
-    if not name:
-        print("Error: Student name cannot be empty.")
+    if not usn or not name:
+        print("Error: USN and name cannot be empty.")
         return
+    try:
+        with connect_db() as db:
+            db.execute("INSERT INTO students (usn, name) VALUES (?, ?)", (usn, name))
+        print("Student registered successfully!")
+    except sqlite3.IntegrityError:
+        print("Error: Student with this USN already exists.")
 
-    students[usn] = {"name": name, "attendance": []}
-    print("Student registered successfully!")
+
+def get_date():
+    value = input("Enter date (YYYY-MM-DD) or press Enter for today: ").strip()
+    if not value:
+        return date.today().isoformat()
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date().isoformat()
+    except ValueError:
+        print("Invalid date. Use YYYY-MM-DD.")
+        return None
 
 
 def mark_attendance():
-    """Record one attendance session for a student."""
-    usn = input("Enter Student USN: ").strip()
-    if usn not in students:
+    usn = input("Enter Student USN: ").strip().upper()
+    with connect_db() as db:
+        student = db.execute("SELECT name FROM students WHERE usn = ?", (usn,)).fetchone()
+    if not student:
         print("Error: Student does not exist.")
+        return
+
+    attendance_date = get_date()
+    if attendance_date is None:
         return
 
     print("1. Present")
     print("2. Absent")
     choice = input("Enter attendance choice: ").strip()
-
-    if choice == "1":
-        students[usn]["attendance"].append(True)
-        print("Attendance marked as Present.")
-    elif choice == "2":
-        students[usn]["attendance"].append(False)
-        print("Attendance marked as Absent.")
-    else:
+    status = {"1": "Present", "2": "Absent"}.get(choice)
+    if not status:
         print("Invalid attendance choice. Please enter 1 or 2.")
+        return
+
+    try:
+        with connect_db() as db:
+            db.execute(
+                "INSERT INTO attendance (usn, attendance_date, status) VALUES (?, ?, ?)",
+                (usn, attendance_date, status),
+            )
+        print(f"Attendance marked as {status} for {attendance_date}.")
+    except sqlite3.IntegrityError:
+        print("Error: Attendance has already been recorded for this student on this date.")
 
 
 def display_student_details():
-    """Display all registered students."""
-    if not students:
+    with connect_db() as db:
+        rows = db.execute("SELECT usn, name FROM students ORDER BY usn").fetchall()
+    if not rows:
         print("No students registered.")
         return
-
     print("\n========== STUDENT DETAILS ==========")
     print(f"{'USN':<15}{'Student Name':<25}")
     print("-" * 40)
-    for usn, details in students.items():
-        print(f"{usn:<15}{details['name']:<25}")
+    for usn, name in rows:
+        print(f"{usn:<15}{name:<25}")
+
+
+def attendance_rows():
+    with connect_db() as db:
+        return db.execute("""
+            SELECT s.usn, s.name,
+                   COUNT(a.id),
+                   SUM(CASE WHEN a.status = 'Present' THEN 1 ELSE 0 END),
+                   SUM(CASE WHEN a.status = 'Absent' THEN 1 ELSE 0 END)
+            FROM students s LEFT JOIN attendance a ON s.usn = a.usn
+            GROUP BY s.usn, s.name ORDER BY s.usn
+        """).fetchall()
 
 
 def display_attendance_records():
-    """Display attendance totals for every student."""
-    if not students:
+    rows = attendance_rows()
+    if not rows:
         print("No students registered.")
         return
-
     print("\n================ ATTENDANCE RECORDS ================")
-    print(f"{'USN':<12}{'Name':<20}{'Total Sessions':<18}{'Present':<12}{'Absent':<12}")
-    print("-" * 74)
-
-    for usn, details in students.items():
-        attendance = details["attendance"]
-        total_sessions = len(attendance)
-        present = attendance.count(True)
-        absent = attendance.count(False)
-        print(
-            f"{usn:<12}{details['name']:<20}"
-            f"{total_sessions:<18}{present:<12}{absent:<12}"
-        )
+    print(f"{'USN':<12}{'Name':<20}{'Total':<10}{'Present':<10}{'Absent':<10}")
+    print("-" * 62)
+    for usn, name, total, present, absent in rows:
+        print(f"{usn:<12}{name:<20}{total:<10}{present or 0:<10}{absent or 0:<10}")
 
 
 def calculate_attendance_percentage():
-    """Display each student's attendance percentage."""
-    if not students:
+    rows = attendance_rows()
+    if not rows:
         print("No students registered.")
         return
-
-    print()
-    print("========== ATTENDANCE PERCENTAGE ==========")
+    print("\n========== ATTENDANCE PERCENTAGE ==========")
     print(f"{'USN':<12}{'Name':<20}{'Percentage':<15}")
     print("-" * 47)
-    for usn, details in students.items():
-        attendance = details["attendance"]
-        total = len(attendance)
-        present = attendance.count(True)
-        percentage = (present / total * 100) if total else 0.0
-        print(f"{usn:<12}{details['name']:<20}{percentage:>8.2f}%")
+    for usn, name, total, present, _ in rows:
+        percentage = ((present or 0) / total * 100) if total else 0.0
+        print(f"{usn:<12}{name:<20}{percentage:>8.2f}%")
 
 
 def display_students_below_75():
-    """Display students whose attendance is strictly below 75%."""
-    if not students:
+    rows = attendance_rows()
+    if not rows:
         print("No students registered.")
         return
-
-    print()
-    print("========== STUDENTS BELOW 75% ATTENDANCE ==========")
-    print(f"{'USN':<12}{'Name':<20}{'Percentage':<15}")
-    print("-" * 47)
-
+    print("\n========== STUDENTS BELOW 75% ATTENDANCE ==========")
     found = False
-    for usn, details in students.items():
-        attendance = details["attendance"]
-        total = len(attendance)
-        present = attendance.count(True)
-        percentage = (present / total * 100) if total else 0.0
+    for usn, name, total, present, _ in rows:
+        percentage = ((present or 0) / total * 100) if total else 0.0
         if percentage < 75:
-            print(f"{usn:<12}{details['name']:<20}{percentage:>8.2f}%")
+            print(f"{usn:<12}{name:<20}{percentage:>8.2f}%")
             found = True
-
     if not found:
         print("No students have attendance below 75%.")
 
 
+def display_daily_attendance():
+    attendance_date = get_date()
+    if attendance_date is None:
+        return
+    with connect_db() as db:
+        rows = db.execute("""
+            SELECT s.usn, s.name, a.status
+            FROM students s LEFT JOIN attendance a
+              ON s.usn = a.usn AND a.attendance_date = ?
+            ORDER BY s.usn
+        """, (attendance_date,)).fetchall()
+    if not rows:
+        print("No students registered.")
+        return
+    print(f"\n========== ATTENDANCE FOR {attendance_date} ==========")
+    for usn, name, status in rows:
+        print(f"{usn:<15}{name:<25}{status or 'Not Marked'}")
+
+
 def display_menu():
-    """Display the application menu."""
     print("\n========================================")
     print(" STUDENT ATTENDANCE MANAGEMENT SYSTEM")
     print("========================================")
@@ -132,16 +181,16 @@ def display_menu():
     print("4. Display Attendance Records")
     print("5. Calculate Attendance Percentage")
     print("6. Display Students Below 75% Attendance")
-    print("7. Exit")
+    print("7. View Daily Attendance")
+    print("8. Exit")
     print("========================================")
 
 
 def main():
-    """Run the menu-driven application."""
+    setup_database()
     while True:
         display_menu()
-        choice = input("Enter your choice (1-7): ").strip()
-
+        choice = input("Enter your choice (1-8): ").strip()
         if choice == "1":
             add_student()
         elif choice == "2":
@@ -155,10 +204,12 @@ def main():
         elif choice == "6":
             display_students_below_75()
         elif choice == "7":
+            display_daily_attendance()
+        elif choice == "8":
             print("Thank you for using the Attendance Management System!")
             break
         else:
-            print("Invalid menu choice. Please enter a number from 1 to 7.")
+            print("Invalid menu choice. Please enter a number from 1 to 8.")
 
 
 if __name__ == "__main__":
